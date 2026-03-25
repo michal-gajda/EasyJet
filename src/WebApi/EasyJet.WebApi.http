@@ -1,0 +1,6 @@
+@EasyJet.WebApi_HostAddress = http://localhost:5199
+
+GET {{EasyJet.WebApi_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
