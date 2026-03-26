@@ -7,13 +7,18 @@ internal sealed class OrderCreatedHandler(IBus bus, ILogger<OrderCreatedHandler>
 {
     public async Task Handle(OrderCreated request, CancellationToken cancellationToken)
     {
-        var message = new OrderCreatedRequest
-        {
-            Name = request.Name,
-        };
+        logger.LogInformation("Publishing order created for {Name}", request.Name);
 
-        logger.LogInformation("Publishing order created message for {Name}", message.Name);
+        // QUEUE: nadanie bezpośrednio do konkretnej kolejki (point-to-point)
+        await bus.SendReceive.SendAsync(
+            queue: "orders.queue",
+            message: new OrderCreatedQueueRequest { Name = request.Name },
+            cancellationToken: cancellationToken);
 
-        await bus.PubSub.PublishAsync(message, cancellationToken);
+        // TOPIC: nadanie na exchange z filtrem topic (publish/subscribe)
+        await bus.PubSub.PublishAsync(
+            message: new OrderCreatedTopicRequest { Name = request.Name },
+            configure: cfg => cfg.WithTopic("order.created"),
+            cancellationToken: cancellationToken);
     }
 }

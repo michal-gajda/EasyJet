@@ -4,15 +4,33 @@ using EasyJet.Infrastructure.RabbitMQ.Consumers;
 using EasyJet.Infrastructure.RabbitMQ.Models;
 using Microsoft.Extensions.Hosting;
 
-internal sealed class AutoSubscriberService(IBus bus, OrderCreatedConsumer orderCreatedConsumer, ILogger<AutoSubscriberService> logger) : BackgroundService
+internal sealed class AutoSubscriberService(
+    IBus bus,
+    OrderCreatedQueueConsumer queueConsumer,
+    OrderCreatedTopicConsumer topicConsumer,
+    ILogger<AutoSubscriberService> logger) : BackgroundService
 {
-    private IAsyncDisposable? subscription;
+    private IAsyncDisposable? queueSubscription;
+    private IAsyncDisposable? topicSubscription;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        logger.LogInformation("Starting EasyNetQ subscription for {MessageType}", nameof(OrderCreatedRequest));
-        subscription = await bus.PubSub.SubscribeAsync<OrderCreatedRequest>(subscriptionId: "order-created", onMessage: message => orderCreatedConsumer.ConsumeAsync(message, stoppingToken), cancellationToken: stoppingToken);
-        logger.LogInformation("EasyNetQ subscription started for {MessageType}", nameof(OrderCreatedRequest));
+        // QUEUE: odbiera wiadomości z konkretnej kolejki (point-to-point)
+        logger.LogInformation("Starting [QUEUE orders.queue] subscription");
+        queueSubscription = await bus.SendReceive.ReceiveAsync<OrderCreatedQueueRequest>(
+            queue: "orders.queue",
+            onMessage: msg => queueConsumer.ConsumeAsync(msg, stoppingToken),
+            cancellationToken: stoppingToken);
+
+        // TOPIC: odbiera wiadomości z exchange przez filtr topic (publish/subscribe)
+        logger.LogInformation("Starting [TOPIC order.created] subscription");
+        topicSubscription = await bus.PubSub.SubscribeAsync<OrderCreatedTopicRequest>(
+            subscriptionId: "orders-topic-sub",
+            onMessage: msg => topicConsumer.ConsumeAsync(msg, stoppingToken),
+            configure: cfg => cfg.WithTopic("order.created"),
+            cancellationToken: stoppingToken);
+
+        logger.LogInformation("All subscriptions started");
 
         try
         {
@@ -25,11 +43,16 @@ internal sealed class AutoSubscriberService(IBus bus, OrderCreatedConsumer order
 
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
-        if (this.subscription is not null)
+        if (queueSubscription is not null)
         {
-            logger.LogInformation("Stopping EasyNetQ auto-subscriber");
-            await this.subscription.DisposeAsync();
-            this.subscription = null;
+            await queueSubscription.DisposeAsync();
+            queueSubscription = null;
+        }
+
+        if (topicSubscription is not null)
+        {
+            await topicSubscription.DisposeAsync();
+            topicSubscription = null;
         }
 
         await base.StopAsync(cancellationToken);

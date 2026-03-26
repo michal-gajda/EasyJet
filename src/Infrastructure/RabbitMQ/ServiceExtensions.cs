@@ -11,7 +11,8 @@ internal static class ServiceExtensions
     {
         var connectionString = configuration["RabbitMQ:ConnectionString"]!;
         services.AddEasyNetQ(connectionString);
-        services.AddSingleton<OrderCreatedConsumer>();
+        services.AddSingleton<OrderCreatedQueueConsumer>();
+        services.AddSingleton<OrderCreatedTopicConsumer>();
         services.AddHostedService<AutoSubscriberService>();
     }
 }
