@@ -1,10 +1,10 @@
-using Microsoft.AspNetCore.Mvc;
-
 namespace EasyJet.WebApi.Controllers;
+
+using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
 [Route("[controller]")]
-public class WeatherForecastController : ControllerBase
+public sealed class WeatherForecastController : ControllerBase
 {
     private static readonly string[] Summaries =
     [

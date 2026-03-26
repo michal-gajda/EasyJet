@@ -9,4 +9,8 @@
   <Folder Name="/src/WebApi/">
     <Project Path="src/WebApi/EasyJet.WebApi.csproj" />
   </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/Application.FunctionalTests/">
+    <Project Path="tests/Application.FunctionalTests/EasyJet.Application.FunctionalTests.csproj" />
+  </Folder>
 </Solution>
